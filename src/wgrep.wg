@@ -1,0 +1,11 @@
+// wgrep - A blazing-fast native grep CLI written in Wang (.wg)
+// Uses single-stat dispatch + zero-copy mmap + auto TTY ANSI colors.
+fn main() {
+    if args_count() < 3 {
+        print("Usage: wgrep <pattern> <file-or-dir>")
+        return 1
+    }
+    let pattern = arg(1)
+    let path = arg(2)
+    wgrep_auto(path, pattern)
+}

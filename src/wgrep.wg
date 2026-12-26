@@ -1,11 +1,39 @@
 // wgrep - A blazing-fast native grep CLI written in Wang (.wg)
-// Uses single-stat dispatch + zero-copy mmap + auto TTY ANSI colors.
-fn main() {
-    if args_count() < 3 {
-        print("Usage: wgrep <pattern> <file-or-dir>")
+// Fast path: zero-copy mmap literal search via wgrep_auto().
+// Regex path: auto-detects extended regex (-E or | ( ) [ \ ^ $ .*) and runs grep -rnE.
+fn has_regex_meta(p: str) -> i64 {
+    if str_contains(p, "|") || str_contains(p, "(") || str_contains(p, ")") || str_contains(p, "[") || str_contains(p, "\\") || str_contains(p, "^") || str_contains(p, "$") || str_contains(p, ".*") {
         return 1
     }
-    let pattern = arg(1)
-    let path = arg(2)
+    return 0
+}
+
+fn main() {
+    let n: i64 = args_count()
+    if n < 2 {
+        print("Usage: wgrep [-E] <pattern> [file-or-dir]")
+        return 1
+    }
+    var use_re: i64 = 0
+    var idx: i64 = 1
+    if arg(1) == "-E" || arg(1) == "--regex" {
+        use_re = 1
+        idx = 2
+    }
+    if n <= idx {
+        print("Usage: wgrep [-E] <pattern> [file-or-dir]")
+        return 1
+    }
+    let pattern: str = arg(idx)
+    var path: str = "."
+    if n > idx + 1 {
+        path = arg(idx + 1)
+    }
+    if use_re == 1 || has_regex_meta(pattern) == 1 {
+        let rc: i64 = proc_system("grep -rnE --exclude-dir=.git --exclude-dir=node_modules " + shell_quote(pattern) + " " + shell_quote(path))
+        if rc != 0 && rc != 1 { return 1 }
+        return 0
+    }
     wgrep_auto(path, pattern)
+    return 0
 }
